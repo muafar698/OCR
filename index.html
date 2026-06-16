@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>PDF Skrivare</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Helvetica+Neue:wght@400;700&display=swap');
+
+  :root {
+    --ink: #111111;
+    --paper: #f5f3ee;
+    --rule: #222222;
+    --mid: #555555;
+    --accent: #111111;
+    --light-rule: #cccccc;
+    --serif: 'EB Garamond', Georgia, serif;
+    --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --page-max: 720px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #d8d5cf;
+    font-family: var(--serif);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── Top bar ── */
+  #topbar {
+    background: var(--ink);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    gap: 8px;
+  }
+
+  #topbar h1 {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .bar-btn {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.4);
+    color: #fff;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border-radius: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s;
+  }
+  .bar-btn:active { background: rgba(255,255,255,0.15); }
+  .bar-btn.primary {
+    background: #ffffff;
+    color: #111;
+    border-color: #fff;
+  }
+  .bar-btn.primary:active { background: #ddd; }
+
+  /* ── Toolbar ── */
+  #toolbar {
+    background: var(--paper);
+    border-bottom: 2px solid var(--ink);
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .tool-group {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .tool-group + .tool-group {
+    padding-left: 8px;
+    border-left: 1px solid var(--light-rule);
+  }
+
+  .fmt-btn {
+    background: none;
+    border: 1px solid var(--light-rule);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 2px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    min-width: 32px;
+    text-align: center;
+  }
+  .fmt-btn:active, .fmt-btn.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+
+  select.fmt-select {
+    font-family: var(--sans);
+    font-size: 12px;
+    border: 1px solid var(--light-rule);
+    background: #fff;
+    color: var(--ink);
+    padding: 5px 6px;
+    border-radius: 2px;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  /* ── Document canvas area ── */
+  #canvas-area {
+    padding: 24px 12px 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+
+  /* ── Page ── */
+  .page {
+    background: #ffffff;
+    width: 100%;
+    max-width: var(--page-max);
+    min-height: 800px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .page-header {
+    border-bottom: 1px solid var(--ink);
+    padding: 10px 36px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--sans);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--mid);
+  }
+
+  .page-header .doc-date { font-size: 10px; }
+  .page-header .doc-org { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .page-title-block {
+    padding: 28px 36px 0;
+    border-bottom: 2px solid var(--ink);
+    margin-bottom: 0;
+  }
+
+  .page-main-title {
+    font-family: var(--sans);
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .page-subtitle {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding-bottom: 14px;
+    color: var(--ink);
+  }
+
+  .page-body {
+    flex: 1;
+    padding: 20px 36px 36px;
+    outline: none;
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--ink);
+    min-height: 500px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .page-body[contenteditable="true"] { cursor: text; }
+  .page-body:focus { outline: none; }
+  .page-body:empty:before {
+    content: attr(data-placeholder);
+    color: #aaa;
+    font-style: italic;
+    pointer-events: none;
+  }
+
+  /* editable title fields */
+  [contenteditable] { outline: none; }
+  .page-main-title[contenteditable="true"]:focus,
+  .page-subtitle[contenteditable="true"]:focus,
+  .doc-date[contenteditable="true"]:focus,
+  .doc-org[contenteditable="true"]:focus {
+    background: rgba(0,0,0,0.04);
+    border-radius: 2px;
+  }
+
+  .page-footer {
+    border-top: 1px solid var(--light-rule);
+    padding: 8px 36px;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--sans);
+    font-size: 9px;
+    color: #aaa;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Add page button ── */
+  #add-page-btn {
+    background: none;
+    border: 2px dashed #aaa;
+    color: #888;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 14px 32px;
+    border-radius: 2px;
+    cursor: pointer;
+    width: 100%;
+    max-width: var(--page-max);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #add-page-btn:active { background: rgba(0,0,0,0.06); }
+
+  /* ── Meta panel ── */
+  #meta-panel {
+    background: var(--paper);
+    border-top: 2px solid var(--ink);
+    padding: 12px 16px;
+    display: none;
+    gap: 10px;
+    flex-direction: column;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    z-index: 99;
+    box-shadow: 0 -2px 12px rgba(0,0,0,0.12);
+  }
+  #meta-panel.open { display: flex; }
+  #meta-panel label {
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mid);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #meta-panel input {
+    font-family: var(--serif);
+    font-size: 15px;
+    border: 1px solid var(--light-rule);
+    border-radius: 2px;
+    padding: 6px 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+  #meta-panel input:focus { outline: 2px solid var(--ink); }
+  .meta-row { display: flex; gap: 10px; }
+  .meta-row label { flex: 1; }
+  #close-meta {
+    align-self: flex-end;
+    background: none;
+    border: none;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    color: var(--mid);
+    padding: 4px 0;
+  }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: #fff;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 10px 20px;
+    border-radius: 2px;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 200;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── Print styles ── */
+  @media print {
+    body { background: none; }
+    #topbar, #toolbar, #add-page-btn, #meta-panel { display: none !important; }
+    #canvas-area { padding: 0; gap: 0; }
+    .page {
+      box-shadow: none;
+      page-break-after: always;
+      max-width: 100%;
+      border: none;
+    }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 480px) {
+    .page-main-title { font-size: 26px; }
+    .page-body { font-size: 15px; padding: 16px 20px 24px; }
+    .page-title-block { padding: 20px 20px 0; }
+    .page-header, .page-footer { padding-left: 20px; padding-right: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div id="topbar">
+  <h1>PDF Skrivare</h1>
+  <div style="display:flex;gap:8px">
+    <button class="bar-btn" onclick="toggleMeta()">Inställningar</button>
+    <button class="bar-btn primary" onclick="exportPDF()">Spara PDF</button>
+  </div>
+</div>
+
+<!-- Format toolbar -->
+<div id="toolbar">
+  <div class="tool-group">
+    <select class="fmt-select" onchange="execCmd('fontSize', this.value)" title="Teckenstorlek">
+      <option value="3" selected>Normal</option>
+      <option value="1">Liten</option>
+      <option value="4">Stor</option>
+      <option value="5">Rubrik</option>
+    </select>
+  </div>
+  <div class="tool-group">
+    <button class="fmt-btn" onclick="execCmd('bold')" title="Fet"><b>F</b></button>
+    <button class="fmt-btn" onclick="execCmd('italic')" title="Kursiv"><i>K</i></button>
+    <button class="fmt-btn" onclick="execCmd('underline')" title="Understrykning"><u>U</u></button>
+  </div>
+  <div class="tool-group">
+    <button class="fmt-btn" onclick="execCmd('justifyLeft')" title="Vänster">⬅</button>
+    <button class="fmt-btn" onclick="execCmd('justifyCenter')" title="Centrera">↔</button>
+    <button class="fmt-btn" onclick="execCmd('justifyRight')" title="Höger">➡</button>
+    <button class="fmt-btn" onclick="execCmd('justifyFull')" title="Marginaljustera">☰</button>
+  </div>
+  <div class="tool-group">
+    <button class="fmt-btn" onclick="execCmd('insertUnorderedList')" title="Punktlista">• —</button>
+    <button class="fmt-btn" onclick="execCmd('insertOrderedList')" title="Numrerad lista">1.</button>
+  </div>
+  <div class="tool-group">
+    <button class="fmt-btn" onclick="insertHRule()" title="Linje">—</button>
+  </div>
+</div>
+
+<!-- Document canvas -->
+<div id="canvas-area">
+  <!-- Page 1 generated by JS -->
+</div>
+
+<button id="add-page-btn" onclick="addPage()">+ Lägg till sida</button>
+
+<!-- Meta/settings panel -->
+<div id="meta-panel">
+  <button id="close-meta" onclick="toggleMeta()">Stäng ✕</button>
+  <div class="meta-row">
+    <label>Datum
+      <input type="text" id="meta-date" value="2024-01-01" oninput="syncMeta()">
+    </label>
+    <label>Organisation
+      <input type="text" id="meta-org" value="VERKET FÖR HÖGSKOLESERVICE" oninput="syncMeta()">
+    </label>
+  </div>
+  <label>Dokumenttitel
+    <input type="text" id="meta-title" value="Högskoleprovet" oninput="syncMeta()">
+  </label>
+  <label>Undertitel
+    <input type="text" id="meta-subtitle" value="DELPROV 3: LÄS" oninput="syncMeta()">
+  </label>
+</div>
+
+<div id="toast">PDF sparad</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────
+let pageCount = 0;
+const pages = [];
+
+// ── Init ───────────────────────────────────────────────────────────
+addPage();
+
+// ── Page factory ───────────────────────────────────────────────────
+function addPage() {
+  pageCount++;
+  const n = pageCount;
+  const date = document.getElementById('meta-date')?.value || '2024-01-01';
+  const org  = document.getElementById('meta-org')?.value  || 'ORGANISATION';
+  const title    = document.getElementById('meta-title')?.value    || 'Dokument';
+  const subtitle = document.getElementById('meta-subtitle')?.value || 'Undertitel';
+
+  const page = document.createElement('div');
+  page.className = 'page';
+  page.dataset.pageNum = n;
+  page.innerHTML = `
+    <div class="page-header">
+      <span class="doc-date" contenteditable="true">${date}</span>
+      <span class="doc-org" contenteditable="true">${org}</span>
+    </div>
+    ${n === 1 ? `
+    <div class="page-title-block">
+      <div class="page-main-title" contenteditable="true">${title}</div>
+      <div class="page-subtitle" contenteditable="true">${subtitle}</div>
+    </div>` : ''}
+    <div class="page-body"
+         contenteditable="true"
+         data-placeholder="Skriv din text här…"
+         onkeydown="handleKey(event)"
+    ></div>
+    <div class="page-footer">
+      <span>Sida ${n}</span>
+      <span id="word-count-${n}">0 ord</span>
+    </div>`;
+
+  const area = document.getElementById('canvas-area');
+  area.insertBefore(page, document.getElementById('add-page-btn'));
+
+  const body = page.querySelector('.page-body');
+  body.addEventListener('input', () => updateWordCount(body, n));
+  body.focus();
+  pages.push(page);
+}
+
+// ── Word count ─────────────────────────────────────────────────────
+function updateWordCount(el, n) {
+  const text = el.innerText.trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  const el2 = document.getElementById('word-count-' + n);
+  if (el2) el2.textContent = words + (words === 1 ? ' ord' : ' ord');
+}
+
+// ── Formatting ─────────────────────────────────────────────────────
+function execCmd(cmd, val) {
+  document.execCommand(cmd, false, val || null);
+  focusActiveBody();
+}
+
+function focusActiveBody() {
+  const sel = window.getSelection();
+  if (sel && sel.anchorNode) return;
+  const last = pages[pages.length - 1];
+  if (last) last.querySelector('.page-body')?.focus();
+}
+
+function insertHRule() {
+  document.execCommand('insertHTML', false, '<hr style="border:none;border-top:1px solid #222;margin:12px 0">');
+}
+
+function handleKey(e) {
+  // Tab = 4 spaces
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    document.execCommand('insertText', false, '    ');
+  }
+}
+
+// ── Meta sync ──────────────────────────────────────────────────────
+function syncMeta() {
+  const date     = document.getElementById('meta-date').value;
+  const org      = document.getElementById('meta-org').value;
+  const title    = document.getElementById('meta-title').value;
+  const subtitle = document.getElementById('meta-subtitle').value;
+
+  pages.forEach((page, i) => {
+    const d = page.querySelector('.doc-date');
+    const o = page.querySelector('.doc-org');
+    if (d) d.textContent = date;
+    if (o) o.textContent = org;
+    if (i === 0) {
+      const t = page.querySelector('.page-main-title');
+      const s = page.querySelector('.page-subtitle');
+      if (t) t.textContent = title;
+      if (s) s.textContent = subtitle;
+    }
+  });
+}
+
+function toggleMeta() {
+  const p = document.getElementById('meta-panel');
+  p.classList.toggle('open');
+}
+
+// ── PDF Export ─────────────────────────────────────────────────────
+function exportPDF() {
+  // Hide UI chrome for print
+  const toolbar = document.getElementById('toolbar');
+  const topbar  = document.getElementById('topbar');
+  toolbar.style.display = 'none';
+  topbar.style.display  = 'none';
+
+  // Make all content editable regions non-editable for clean print
+  document.querySelectorAll('[contenteditable]').forEach(el => {
+    el.dataset.wasCE = el.contentEditable;
+    el.contentEditable = 'false';
+  });
+
+  window.print();
+
+  // Restore after print dialog closes
+  setTimeout(() => {
+    toolbar.style.display = '';
+    topbar.style.display  = '';
+    document.querySelectorAll('[contenteditable]').forEach(el => {
+      if (el.dataset.wasCE) el.contentEditable = el.dataset.wasCE;
+    });
+    showToast('Skriv ut / spara som PDF i dialogrutan!');
+  }, 500);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── iOS PWA hint ───────────────────────────────────────────────────
+if (/iPhone|iPad/i.test(navigator.userAgent) && !window.navigator.standalone) {
+  setTimeout(() => showToast('Tips: Dela → Lägg till på hemskärmen'), 1500);
+}
+</script>
+</body>
+</html>
